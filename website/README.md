@@ -26,7 +26,7 @@ npx wrangler dev
 
 ## 下载与更新记录
 
-- `/dl`、`/dl/latest`：最新版 self-hosted pkg（Worker 从 GitHub Release 取，经 Cloudflare 转发，中国大陆可直接下载）
+- `/dl`、`/dl/latest`：最新版 self-hosted pkg（Worker 从 GitHub Release 取，经 Cloudflare 转发）
 - `/dl/<tag>/<文件名>`：指定版本的资产，例如 `/dl/v0.7.2/MyType-0.7.2-macos.pkg`
 - `/install.sh`：代理仓库根目录的安装脚本；安装脚本也默认从官网短链下载
 - `/releases/latest.json`：版本清单，App「关于」检查更新和网站更新记录都读它
