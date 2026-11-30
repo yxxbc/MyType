@@ -15,7 +15,6 @@ Release 工作流发布后运行：
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 from datetime import date
