@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: 检查官网文件
         run: |
           set -euo pipefail
@@ -31,9 +34,19 @@ jobs:
           test -f website/public/changelog.html
           test -f website/public/index.html
       - name: 部署到 Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: website
-          command: deploy
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "缺少仓库 Secret CLOUDFLARE_API_TOKEN（需要 Workers Scripts:Edit、Workers Routes:Edit、Zone:Read）" >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "缺少仓库 Secret CLOUDFLARE_ACCOUNT_ID" >&2
+            exit 1
+          fi
+          npm install --no-audit --no-fund
+          npx wrangler deploy
