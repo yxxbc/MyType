@@ -512,4 +512,24 @@ private func contextTests() {
         type(c, "ma")
         check(texts.first == "吗", "\(which)：退格以后上文作废，ma 第一个是吗", "\(texts.prefix(3))（上屏不以后是 \(after ?? "")）")
     }
+
+    // Option 组合符号（如 Option+p → π）：不在组字且非快捷键时直接上屏
+    do {
+        let (c, f) = session()
+        let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: .option,
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "π",
+            charactersIgnoringModifiers: "p",
+            isARepeat: false,
+            keyCode: 35
+        )!
+        let handled = c.handle(event, client: c.fake)
+        check(handled && f.text == "π" && f.inserted == ["π"],
+              "Option+p 直接上屏 π", "handled=\(handled) text=\(f.text) inserted=\(f.inserted)")
+    }
 }

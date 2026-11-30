@@ -1,6 +1,6 @@
 [package]
 name = "mytype-core"
-version = "0.7.2"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.70"
 description = "WeType 风格拼音输入法引擎骨架（音节图 + 束搜索 + 排序）"
@@ -44,6 +44,8 @@ path = "src/bin/probe.rs"
 
 [dependencies]
 anyhow = "1.0"
+# 整句候选重排（字级 Transformer，权重 Apache-2.0，见 docs/RERANK.md）
+chinese-ime-lm = "0.2"
 # 会话读本地时间（日期时间候选）
 libc = "0.2"
 # 翻译：拼 OpenAI 格式的请求、解析流式返回

@@ -103,6 +103,7 @@ struct AboutPage: View {
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
             updateGroup
+            releaseNotes
             linksGroup
             licenseLine
         }
@@ -208,7 +209,7 @@ struct AboutPage: View {
                         .disabled(model.updateInstalling)
                     } else {
                         Button { model.openReleasePage() } label: {
-                            Label("打开发布页", systemImage: "safari")
+                            Label("查看更新记录", systemImage: "safari")
                         }
                     }
                 }
@@ -234,8 +235,38 @@ struct AboutPage: View {
         return "已经是最新版（MyType \(appVersion)）"
     }
 
+    /// 这一版改了什么：清单里的白话文，在点「下载并安装」之前就能看到。
+    @ViewBuilder private var releaseNotes: some View {
+        if let latest = model.updateLatest, !latest.changelog.isEmpty {
+            PrefGroup("新版本内容 · \(latest.version)") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(latest.changelog.enumerated()), id: \.offset) { item in
+                        HStack(alignment: .top, spacing: 8) {
+                            Circle()
+                                .fill(palette.accent)
+                                .frame(width: 4, height: 4)
+                                .padding(.top, 7)
+                            Text(item.element)
+                                .font(.system(size: 12.5))
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(14)
+            }
+        }
+    }
+
     private var linksGroup: some View {
         PrefGroup("链接") {
+            LinkRow(title: "官方网站", subtitle: "mytype.yxxbc.bid",
+                    action: { open(Update.website) }) {
+                Image(systemName: "globe")
+                    .font(.system(size: 15))
+                    .foregroundColor(.secondary)
+            }
+            RowDivider()
             LinkRow(title: "项目主页", subtitle: "github.com/\(Update.repo)",
                     action: { open("https://github.com/\(Update.repo)") }) {
                 GitHubMark()
@@ -248,8 +279,8 @@ struct AboutPage: View {
                     .foregroundColor(.secondary)
             }
             RowDivider()
-            LinkRow(title: "更新记录", subtitle: "github.com/\(Update.repo)/releases",
-                    action: { open("https://github.com/\(Update.repo)/releases") }) {
+            LinkRow(title: "更新记录", subtitle: "mytype.yxxbc.bid/changelog",
+                    action: { open(Update.changelogPage) }) {
                 Image(systemName: "tag")
                     .font(.system(size: 15))
                     .foregroundColor(.secondary)

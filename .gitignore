@@ -48,3 +48,6 @@ swbd*.bin
 decgnr.bin
 mpd_e2e.bin
 nlrgpt2_nnlm.bin
+
+# macOS
+.DS_Store

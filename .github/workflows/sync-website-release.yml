@@ -1,0 +1,80 @@
+name: Sync website release
+
+# GitHub Release 发布后，把 SHA256SUMS 和 docs/releases/<tag>.md 同步进官网版本清单，
+# 提交到 main，再触发 Website 工作流部署。这样官网、GitHub Release 和 App 内更新
+# 读到的版本、下载包、更新内容始终是同一份。
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "已经发布的 tag（例如 v0.8.0）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: website-release-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: 同步更新记录
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 取版本、日期和发版说明
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v*) VERSION="${TAG#v}" ;;
+            *) echo "tag 必须以 v 开头：$TAG" >&2; exit 1 ;;
+          esac
+          test -f "docs/releases/$TAG.md" || {
+            echo "缺少 docs/releases/$TAG.md：官网和 App 更新弹窗必须有白话文发版说明" >&2
+            exit 1
+          }
+          scripts/check-changelog.sh "docs/releases/$TAG.md"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
+          mkdir -p /tmp/mytype-release
+          gh release download "$TAG" --pattern SHA256SUMS --dir /tmp/mytype-release --clobber
+          test -s /tmp/mytype-release/SHA256SUMS
+
+      - name: 更新版本清单
+        run: |
+          set -euo pipefail
+          python3 scripts/update-website-manifest.py \
+            --version "$VERSION" \
+            --tag "$TAG" \
+            --date "$RELEASE_DATE" \
+            --sums /tmp/mytype-release/SHA256SUMS \
+            --notes "docs/releases/$TAG.md" \
+            --manifest website/public/releases/latest.json
+
+      - name: 提交并触发官网部署
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- website/public/releases/latest.json; then
+            echo "版本清单没有变化"
+          else
+            git add website/public/releases/latest.json
+            git commit -m "site: sync $TAG 更新记录"
+            git push origin HEAD:main
+          fi
+          # GITHUB_TOKEN 推出来的提交不会再触发 push 工作流，显式调一次 Website。
+          gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

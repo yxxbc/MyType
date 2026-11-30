@@ -97,6 +97,14 @@ pub struct Suggestion {
     pub commit: String,
 }
 
+/// 整词匹配：手工整理的常用词（包含「笑」「赞」等单字）直接命中；否则按 `specific` 走。
+fn specific_exact(word: &str) -> Vec<&'static str> {
+    if let Some(list) = table().extra.get(word) {
+        return list.clone();
+    }
+    specific(word)
+}
+
 /// 这个词拿来做打字推荐时对应的 emoji（够具体才算）。
 fn specific(word: &str) -> Vec<&'static str> {
     if word.chars().count() < 2 {
@@ -150,7 +158,7 @@ pub fn recommend(text: &str, limit: usize) -> Vec<Suggestion> {
     if text.is_empty() || limit == 0 || text.chars().count() > 40 {
         return Vec::new();
     }
-    let exact = specific(text);
+    let exact = specific_exact(text);
     if !exact.is_empty() {
         return exact
             .into_iter()
@@ -369,8 +377,16 @@ mod tests {
     }
 
     #[test]
+    fn recommends_curated_single_chars_only_on_exact_match() {
+        assert_eq!(recommend("笑", 1)[0].emoji, "😄");
+        assert_eq!(recommend("哭", 1)[0].emoji, "😭");
+        // 句尾的单字不误触发（只有「今天好」不会出 👌）
+        assert!(recommend("今天好", 2).is_empty());
+    }
+
+    #[test]
     fn skips_single_chars_and_vague_words() {
-        assert!(recommend("好", 2).is_empty());
+        assert!(recommend("手", 2).is_empty());
         assert!(recommend("是", 2).is_empty());
         // 「水果」对应一大堆，不推荐
         assert!(recommend("水果", 2).is_empty());

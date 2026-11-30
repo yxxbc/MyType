@@ -302,8 +302,11 @@ final class SettingsModel: ObservableObject {
                 self.updateLatest = Update.isNewer(release.version, than: appVersion) ? release : nil
                 UpdateState.note(release, current: appVersion)
                 if manual {
-                    self.showToast(self.updateLatest == nil ? "已经是最新版（MyType \(appVersion)）"
-                                                            : "有新版本 MyType \(release.version)")
+                    if let latest = self.updateLatest {
+                        self.presentUpdate(latest)
+                    } else {
+                        self.showToast("已经是最新版（MyType \(appVersion)）")
+                    }
                 }
             case .failure(let error):
                 self.updateError = "检查更新失败：\(error.localizedDescription)"
@@ -318,17 +321,33 @@ final class SettingsModel: ObservableObject {
         checkUpdates()
     }
 
-    /// 确认后下载、校验，再交给系统的 installer。安装时 MyType 会退出，装完 postinstall 重新打开。
+    /// 发现新版本后先弹出这一版改了什么，用户确认后才下载、校验、安装。
+    /// 安装时 MyType 会退出；pkg 的 postinstall 看到标记会把设置窗口重新打开。
     func updateNow() {
         guard let release = updateLatest, !updateInstalling else { return }
+        presentUpdate(release)
+    }
+
+    private func presentUpdate(_ release: UpdateRelease) {
+        guard !updateInstalling else { return }
         let alert = NSAlert()
-        alert.messageText = "更新到 MyType \(release.version)？"
-        alert.informativeText = "要下载 \(release.package)。\n安装时 MyType 会退出，装好后自动重新打开并切回来；"
-            + "设置、用户词和自定义词都会保留。"
+        alert.messageText = "MyType \(release.version) 可以更新了"
+        var lines: [String] = []
+        if release.changelog.isEmpty {
+            lines.append("这一版修了一些小问题，用起来更稳。")
+        } else {
+            lines.append("这一版改了什么：")
+            lines.append(contentsOf: release.changelog.map { "• \($0)" })
+        }
+        lines.append("")
+        lines.append("下载 \(release.package) 后，MyType 会退出、替换旧版，装好自动回来；"
+                     + "设置、用户词和自定义词都会保留。")
+        alert.informativeText = lines.joined(separator: "\n")
         alert.addButton(withTitle: "下载并安装")
-        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "稍后")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
+        Updater.markRelaunchAfterUpdate()
         updateInstalling = true
         updateProgress = "正在连接…"
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -360,12 +379,14 @@ final class SettingsModel: ObservableObject {
                             self.showToast("已打开系统安装器，请按提示完成升级")
                         }
                     } catch {
+                        Updater.clearRelaunchMarker()
                         self.updateInstalling = false
                         self.updateProgress = nil
                         self.updateError = "没装上：\(error.localizedDescription)"
                         self.showToast(self.updateError ?? "没装上")
                     }
                 case .failure(let error):
+                    Updater.clearRelaunchMarker()
                     self.updateInstalling = false
                     self.updateProgress = nil
                     self.updateError = "更新没下完：\(error.localizedDescription)"
@@ -377,7 +398,7 @@ final class SettingsModel: ObservableObject {
 
     /// 打开发布页（自动更新用不了时的退路，或者想看这次更新内容）。
     func openReleasePage() {
-        let url = updateLatest.map { Update.releasePage(tag: $0.tag) } ?? Update.latestPage
+        let url = updateLatest.map { $0.downloadPage } ?? Update.changelogPage
         if let link = URL(string: url) { NSWorkspace.shared.open(link) }
     }
 

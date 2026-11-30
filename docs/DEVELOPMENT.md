@@ -12,10 +12,10 @@ export PATH="$HOME/.cargo/bin:$PATH"
 scripts/make-data.sh     # 雾凇词库 + english.txt + words.lm（联网下载，约一分钟）
 scripts/make-wubi.sh     # 五笔 86 码表
 macos/build.sh dist/data dist/macos
-macos/install.sh dist/macos/MyType-0.7.0-macos.zip
+macos/install.sh dist/macos/MyType-0.8.0-macos.zip
 ```
 
-产物在 `dist/macos/`：`MyType.app`、`MyType-0.7.0-macos.zip`、`MyType-0.7.0-macos.pkg`。
+产物在 `dist/macos/`：`MyType.app`、`MyType-0.8.0-macos.zip`、`MyType-0.8.0-macos.pkg`。
 
 ## 测试
 
@@ -27,16 +27,25 @@ macos/ShellTests/run.sh dist/data   # 有词库数据时
 
 ## 发布
 
-打 tag 会触发 `.github/workflows/release.yml`：核对 tag 和 `core/Cargo.toml` 的版本、生成词库/码表、
-跑测试、打 pkg/zip、写 `SHA256SUMS`，然后发 GitHub Release。有对应的 `docs/releases/<tag>.md` 时用作发布说明。
+打 tag 会触发 `.github/workflows/release.yml`：核对 tag 和 `core/Cargo.toml` 的版本、检查
+`docs/releases/<tag>.md` 是白话文、生成词库/码表、跑测试、打 pkg/zip、写 `SHA256SUMS`，
+然后发 GitHub Release。
+
+Release 发布后，`.github/workflows/sync-website-release.yml` 会下载 `SHA256SUMS`，用
+`scripts/update-website-manifest.py` 把版本、校验和、更新内容写进 `website/public/releases/latest.json`，
+提交到 main，再触发 `website.yml` 部署。官网、GitHub Release 和 App 内更新因此始终是同一份。
 
 ```sh
-git tag v0.7.0
-git push origin v0.7.0
+# core/Cargo.toml 和 voice/Cargo.toml 先改成同一个版本，写 docs/releases/v0.8.0.md
+git tag v0.8.0
+git push origin v0.8.0
 ```
 
-也可以在 Actions → Release → Run workflow 填一个已有的 tag；`dry_run` 默认只构建并上传 Actions artifact，
-不创建/更新 Release。CI 见 `.github/workflows/ci.yml`。
+发版说明硬性要求：白话文，只写用户能感知的变化；不要内部函数名、结构体名、P99/ms/MB 等指标。
+`scripts/check-changelog.sh docs/releases/v0.8.0.md` 可以在本地先检查。
+
+官网部署只走 GitHub Actions（`website.yml`），需要仓库 Secrets `CLOUDFLARE_API_TOKEN`、
+`CLOUDFLARE_ACCOUNT_ID`；本机只用 `npx wrangler dev` 预览。
 
 ## 仓库
 

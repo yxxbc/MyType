@@ -130,6 +130,10 @@ class MyTypeInputController: IMKInputController {
             confirmAfterLoad = false
             let handled = composer.handle(key, preparingEngine: preparing)
             if !handled {
+                if let symbol = optionSymbol(for: event) {
+                    insertText(symbol)
+                    return true
+                }
                 // 交给应用的键也记下来（读不到光标前的字时，20:22 的冒号要知道前面是数字）；
                 // 功能键、快捷键之后就不知道光标前是什么了
                 let shortcut = !key.modifiers.isDisjoint(with: [.control, .option, .command])
@@ -139,6 +143,24 @@ class MyTypeInputController: IMKInputController {
         default:
             return false
         }
+    }
+
+    /// macOS 下按 Option / Option+Shift 组合出的特殊符号（例如 Option+p → π、Option+2 → ™）：
+    /// 没在组字且不是快捷键时直接上屏，免得 IMK 返回 false 后应用自己不处理。
+    private func optionSymbol(for event: NSEvent) -> String? {
+        let flags = event.modifierFlags
+        guard flags.contains(.option),
+              flags.isDisjoint(with: [.control, .command]),
+              !composer.hasPendingText,
+              composer.openPanel == nil,
+              let chars = event.characters,
+              !chars.isEmpty,
+              chars != event.charactersIgnoringModifiers
+        else { return nil }
+        let valid = chars.unicodeScalars.allSatisfy { s in
+            s.value >= 0x20 && s.value != 0x7F && !(0xF700...0xF8FF).contains(s.value)
+        }
+        return valid ? chars : nil
     }
 
     /// 修饰键变了。按下还是松开只看这个事件自己带的标志，不和上一个事件比：Chromium / Electron 的

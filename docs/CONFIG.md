@@ -157,13 +157,15 @@ macOS 的输入法进程是系统启动的，**不读你 shell 里的环境变�
 
 0.6.0 起，设置侧栏最后有一页「关于」：
 
-- 当前版本、发布页上的最新版本、检查更新、打开发布页；
-- 有新版本时可以「下载并安装」：下载 `MyType-<版本>-macos.pkg`，按同一页的 `SHA256SUMS` 校验，再交给系统的
+- 当前版本、官网上的最新版本、检查更新、查看更新记录；
+- 发现新版本时先弹出这一版改了什么（来自官网 `mytype.yxxbc.bid/releases/latest.json` 的白话文 changelog），
+  用户确认后才「下载并安装」：下载 `MyType-<版本>-macos.pkg`，按 `SHA256SUMS` 校验，再交给系统的
   `installer -target CurrentUserHomeDirectory`（和 `install.sh` 一样只装给当前用户，不要管理员密码）。
-  安装时 MyType 会退出，装完自动重新打开并切回来；
+  下载优先走官网短链 `/dl/<tag>/...`（中国大陆可直连），失败再直连 GitHub；
+  安装时 MyType 会退出，`postinstall` 会重新登记、切回输入法，并在 App 更新留下标记时把设置窗口重新打开；
 - 「自动检查更新」开关对应 `CheckUpdate`；
-- 检查更新走 `https://github.com/yxxbc/MyType/releases/latest` 的 302，只看跳到哪个 tag，**不用 GitHub API**，
-  也不下载发布页；下载地址是同一次发布的资产。
+- 检查更新优先读官网 `releases/latest.json`（带版本号和白话文更新内容），读不到再走
+  `https://github.com/yxxbc/MyType/releases/latest` 的 302，只看跳到哪个 tag，**不用 GitHub API**。
 
 装在 `/Library/Input Methods`（管理员安装）的版本不能自动更新，页面上只给发布页链接。
 

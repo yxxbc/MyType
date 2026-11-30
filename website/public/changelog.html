@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>更新记录 — MyType</title>
+  <meta name="description" content="MyType 每次更新做了什么，用简单白话文写清楚。">
+  <meta name="theme-color" content="#f6f1e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191c1a" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://mytype.yxxbc.bid/changelog">
+  <link rel="icon" href="/assets/app-256.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/app-256.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mytype.yxxbc.bid/changelog">
+  <meta property="og:title" content="MyType 更新记录">
+  <meta property="og:description" content="每次更新做了什么，用简单白话文写清楚。">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="MyType 首页">
+        <img src="/assets/app-256.png" alt="" width="34" height="34">
+        <span>MyType</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/#features">功能</a>
+        <a href="/changelog" aria-current="page">更新记录</a>
+        <a href="https://github.com/yxxbc/MyType" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="btn btn-primary btn-sm header-cta" href="/dl">下载</a>
+    </div>
+  </header>
+
+  <main class="changelog-page wrap">
+    <div class="changelog-hero">
+      <p class="kicker">更新记录</p>
+      <h1>改了什么，<br>用大白话说清楚。</h1>
+      <p class="lede">只写对你有用的变化。新版本可以先在 App 的「关于」里检查，确认更新内容后再装。</p>
+      <div class="cta cta-center">
+        <a class="btn btn-primary btn-download" href="/dl">
+          <span>下载最新版</span>
+          <span class="version-chip" data-version>pkg</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="timeline" id="changelog-list" aria-live="polite">
+      <p class="muted-note">正在读取更新记录…</p>
+    </div>
+
+    <p class="changelog-foot">
+      更新记录来自官网的 <a href="/releases/latest.json"><code>/releases/latest.json</code></a>；
+      历史技术说明在 <a href="https://github.com/yxxbc/MyType/releases" target="_blank" rel="noopener">GitHub Releases</a>。
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="brand">
+        <img src="/assets/app-256.png" alt="" width="28" height="28">
+        <span>MyType</span>
+      </div>
+      <nav class="footer-nav" aria-label="页脚">
+        <a href="/">首页</a>
+        <a href="/dl">下载</a>
+        <a href="https://github.com/yxxbc/MyType" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/yxxbc/MyType/blob/main/docs/USAGE.md" target="_blank" rel="noopener">文档</a>
+      </nav>
+      <p class="copyright">MIT / Apache-2.0 · made for macOS</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

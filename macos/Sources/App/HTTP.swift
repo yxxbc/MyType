@@ -18,12 +18,12 @@ enum HTTP {
                          forHTTPHeaderField: "Accept")
         request.setValue("MyType/\(appVersion)", forHTTPHeaderField: "User-Agent")
         let done = DispatchSemaphore(value: 0)
-        var result: Result<Data, Error> = .failure(PackError("连不上 GitHub"))
+        var result: Result<Data, Error> = .failure(PackError("网络连接失败"))
         session.dataTask(with: request) { data, response, error in
             if let error {
                 result = .failure(error)
             } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(PackError("GitHub 返回 \(http.statusCode)"))
+                result = .failure(PackError("服务器返回 \(http.statusCode)"))
             } else {
                 result = .success(data ?? Data())
             }
@@ -69,7 +69,7 @@ final class DownloadTask: NSObject, URLSessionDownloadDelegate {
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            result = .failure(PackError("下载失败：GitHub 返回 \(http.statusCode)"))
+            result = .failure(PackError("下载失败：服务器返回 \(http.statusCode)"))
             return
         }
         // location 在这个回调返回后就被删掉，先挪走

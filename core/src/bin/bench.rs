@@ -28,6 +28,8 @@ fn main() {
     let mut domain_lm_path: Option<String> = None;
     let mut max_candidates: Option<usize> = None;
     let mut nnlm_path: Option<String> = None;
+    let mut rerank_path: Option<String> = None;
+    let mut rerank_top: Option<usize> = None;
     let mut lm_path: Option<String> = None;
     let mut s2t_path: Option<String> = None;
     let mut fuzzy_groups: Option<u32> = None;
@@ -56,6 +58,14 @@ fn main() {
             "--nnlm" => {
                 i += 1;
                 nnlm_path = args.get(i).cloned();
+            }
+            "--rerank" => {
+                i += 1;
+                rerank_path = args.get(i).cloned();
+            }
+            "--rerank-top" => {
+                i += 1;
+                rerank_top = args.get(i).and_then(|v| v.parse().ok());
             }
             "--fuzzy" => {
                 i += 1;
@@ -146,6 +156,9 @@ fn main() {
         config.fuzzy = true;
         config.fuzzy_groups = groups & mytype_core::syllable::fuzzy::ALL;
     }
+    if let Some(n) = rerank_top {
+        config.rerank_top = n;
+    }
     config.traditional = s2t_path.is_some();
     let mut engine = Engine::new(lex, lm).with_config(config);
     if let Some(path) = &domain_lm_path {
@@ -162,6 +175,15 @@ fn main() {
         let started = Instant::now();
         engine.load_nnlm(path).expect("载入神经语言模型");
         println!("神经语言模型载入 {:?}", started.elapsed());
+    }
+    if let Some(path) = &rerank_path {
+        let started = Instant::now();
+        let model = engine.load_rerank(path).expect("载入重排模型");
+        println!(
+            "重排模型载入 {:?}，{}",
+            started.elapsed(),
+            model.attribution()
+        );
     }
 
     if let Some(path) = wubi_path {

@@ -28,6 +28,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -82,6 +83,18 @@ jobs:
             echo "tag 是 $VERSION，core/Cargo.toml 是 $CARGO_VERSION" >&2
             exit 1
           }
+
+      - name: 检查发版说明（白话文硬性要求）
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/$TAG.md"
+          [ -f "$NOTES" ] || {
+            echo "缺少 $NOTES：官网更新记录和 App 更新弹窗必须有白话文说明" >&2
+            exit 1
+          }
+          scripts/check-changelog.sh "$NOTES"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -150,3 +163,14 @@ jobs:
             gh release create "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" \
               --title "MyType $VERSION" "${NOTES[@]}"
           fi
+
+      # GITHUB_TOKEN 创建的 release 不会再触发 release 事件，显式调一次官网同步。
+      - name: 同步官网版本和更新记录
+        if: ${{ github.event_name == 'push' || github.event.inputs.dry_run == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh workflow run sync-website-release.yml \
+            --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"

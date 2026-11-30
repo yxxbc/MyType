@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mytype.xynrin.cc.cd">官网</a> ·
+  <a href="https://mytype.yxxbc.bid">官网</a> ·
   <a href="#界面">界面</a> ·
   <a href="#安装">安装</a> ·
   <a href="#功能">功能</a> ·
@@ -42,12 +42,12 @@
 
 **要求**：macOS 12 以上，Apple 芯片或 Intel。
 
-到 [Releases](https://github.com/yxxbc/MyType/releases/latest) 下载 `MyType-<版本>-macos.pkg`，双击安装。装到 `~/Library/Input Methods`，不需要管理员密码；装完自动登记、打开并切到 MyType。
+到 [官网](https://mytype.yxxbc.bid/dl) 下载 `MyType-<版本>-macos.pkg`，双击安装（中国大陆可直连）；也可以到 [Releases](https://github.com/yxxbc/MyType/releases/latest) 下载。装到 `~/Library/Input Methods`，不需要管理员密码；装完自动登记、打开并切到 MyType。
 
 也可以一行命令安装或升级：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yxxbc/MyType/main/install.sh | bash
+curl -fsSL https://mytype.yxxbc.bid/install.sh | bash
 ```
 
 > 菜单栏的输入法菜单里没有 MyType：系统设置 → 键盘 → 文字输入 → 输入法 → 编辑 → ＋ → 简体中文 → MyType。
@@ -62,12 +62,12 @@ curl -fsSL https://raw.githubusercontent.com/yxxbc/MyType/main/install.sh | bash
 | **本地语音** | 按一下右 Option 开始连续监听，再按一下上屏；本机识别，模型在设置里下载，录音不上传 |
 | **互译** | 单按 Shift 在 中 → 英 → 译 之间切；也可用本地 HY-MT 模型 |
 | **工具栏** | `v` + 空格：剪贴板、常用语、符号、表情 |
-| **更新** | 设置 →「关于」里检查、下载、安装 |
+| **更新** | 设置 →「关于」里检查，先看这一版改了什么再确认；下载、替换后自动回来 |
 | **轻** | 万象词库 + 语言模型峰值 188 MB；词库载入 0.2 s |
 
 ## 更新
 
-设置 →「关于」里检查、下载、安装；每天最多自动检查一次，可以关。安装时 MyType 会退出，装完自动回来，设置和用户词都不动。
+设置 →「关于」里检查；发现新版本会先列出更新内容，你点「下载并安装」才下载。安装时 MyType 会退出，替换完自动回来，设置和用户词都不动。下载先走官网短链（中国大陆可直连），失败再回退 GitHub，两路都会校验文件。
 
 0.5.x 没有内置更新器，跑一次上面的安装命令（或双击新版 pkg）即可。
 

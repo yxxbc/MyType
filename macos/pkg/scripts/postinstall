@@ -26,6 +26,16 @@ fi
 /usr/bin/xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
 
 bin="$app/Contents/MacOS/MyType"
+
+# App 内更新会在安装前留一个标记：装完把设置窗口重新打开，用户感觉是「自动回来了」。
+# 命令行安装（install.sh）没有标记，就保持安静，不额外弹窗。
+open_settings_if_requested() {
+  marker="$home/Library/Application Support/MyType/relaunch"
+  [ -f "$marker" ] || return 0
+  rm -f "$marker"
+  as_user /usr/bin/open -n "$app" --args --settings >/dev/null 2>&1 || true
+}
+
 as_user "$bin" --register || echo "MyType postinstall: 登记失败"
 # 登记可能异步完成；一旦确认启用，只尝试切换一次，不重启系统输入法菜单。
 for _ in 1 2 3 4 5 6 7 8; do
@@ -35,9 +45,11 @@ for _ in 1 2 3 4 5 6 7 8; do
       echo "  系统设置 → 键盘 → 文字输入 → 输入法 → 编辑 → ＋ → 简体中文 → MyType 加一次"
     fi
     echo "MyType postinstall: 已启用 $app"
+    open_settings_if_requested
     exit 0
   fi
   sleep 1
 done
 echo "MyType postinstall: 未能自动启用，请到系统设置里添加"
+open_settings_if_requested
 exit 0

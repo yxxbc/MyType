@@ -22,6 +22,7 @@ fn main() {
     let mut lexicon_path = String::new();
     let mut english_path = String::new();
     let mut lm_path = String::new();
+    let mut rerank_path = String::new();
     let mut context = String::new();
     let mut max_candidates = 18usize;
     let mut scores = false;
@@ -36,6 +37,7 @@ fn main() {
             "--lexicon" => lexicon_path = take(&mut i),
             "--english" => english_path = take(&mut i),
             "--lm" => lm_path = take(&mut i),
+            "--rerank" => rerank_path = take(&mut i),
             "--context" => context = take(&mut i),
             "--max" => max_candidates = take(&mut i).parse().unwrap_or(18),
             "--scores" => scores = true,
@@ -64,6 +66,11 @@ fn main() {
         Arc::new(BigramLm::default())
     };
     let engine = Engine::new(lex, lm).with_config(config);
+    if !rerank_path.is_empty() {
+        engine
+            .load_rerank(&rerank_path)
+            .unwrap_or_else(|e| fail(&format!("重排模型载入失败: {e:#}")));
+    }
     if !english_path.is_empty() {
         engine
             .load_english(&english_path)

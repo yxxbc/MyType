@@ -42,6 +42,9 @@ fn main() {
     let mut english_path: Option<String> = None;
     let mut show_top1 = false;
     let mut nnlm_path: Option<String> = None;
+    let mut rerank_path: Option<String> = None;
+    let mut rerank_top: Option<usize> = None;
+    let mut rerank_margin: Option<f32> = None;
     let mut nnlm_rerank: Option<usize> = None;
     let mut lm_weight: Option<f64> = None;
     let mut learn = false;
@@ -124,6 +127,18 @@ fn main() {
             "--nnlm" => {
                 i += 1;
                 nnlm_path = args.get(i).cloned();
+            }
+            "--rerank" => {
+                i += 1;
+                rerank_path = args.get(i).cloned();
+            }
+            "--rerank-top" => {
+                i += 1;
+                rerank_top = args.get(i).and_then(|v| v.parse().ok());
+            }
+            "--rerank-margin" => {
+                i += 1;
+                rerank_margin = args.get(i).and_then(|v| v.parse().ok());
             }
             "--lm-weight" => {
                 i += 1;
@@ -216,10 +231,22 @@ fn main() {
     if let Some(n) = nnlm_rerank {
         config.nnlm_rerank = n;
     }
+    if let Some(n) = rerank_top {
+        config.rerank_top = n;
+    }
+    if let Some(m) = rerank_margin {
+        config.rerank_margin = m;
+    }
     let engine = Engine::new(lex, lm).with_config(config).with_ranker(ranker);
     if let Some(path) = &nnlm_path {
         if let Err(e) = engine.load_nnlm(path) {
             fail(&format!("{e:#}"));
+        }
+    }
+    if let Some(path) = &rerank_path {
+        match engine.load_rerank(path) {
+            Ok(model) => eprintln!("重排模型：{}", model.attribution()),
+            Err(e) => fail(&format!("{e:#}")),
         }
     }
     if let Some(path) = &english_path {

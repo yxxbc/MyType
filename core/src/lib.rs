@@ -22,6 +22,7 @@ pub mod nnlm;
 pub mod preedit;
 pub mod rank;
 pub mod recent_emoji;
+pub mod rerank;
 pub mod session;
 pub mod session_ffi;
 pub mod shuangpin;
@@ -120,6 +121,12 @@ pub struct EngineConfig {
     pub more_candidates: bool,
     /// 有神经语言模型时，按束搜索分数取前几条整句用它重排（0 表示不用）。
     pub nnlm_rerank: usize,
+    /// 有整句重排模型（`chinese-ime-lm`）时，按束搜索分数取前几条交给它挑（0 表示不用）。
+    /// 装了重排模型就不再跑 [`EngineConfig::nnlm_rerank`]，两个模型不叠加。
+    pub rerank_top: usize,
+    /// 重排模型的分比引擎首选高出多少才换（每字平均对数概率，自然对数）。0 是有分差就换。
+    /// 默认 0.2：3000 句上扫过 0 / 0.05 / 0.1 / 0.2 / 0.4，0.2 在训练侧和留出侧都最好。
+    pub rerank_margin: f32,
 }
 
 /// 上文末尾和候选连起来本身是一个词（我 + 要 = 我要）时，上文排序特征至少给这么多
@@ -149,6 +156,8 @@ impl Default for EngineConfig {
             prefix_candidates: 16,
             more_candidates: true,
             nnlm_rerank: 8,
+            rerank_top: 8,
+            rerank_margin: 0.2,
         }
     }
 }
@@ -198,6 +207,8 @@ pub struct Engine {
     english: RwLock<Arc<HashMap<String, String>>>,
     /// 字级神经语言模型（微信输入法的 nlrgpt2，本机有才加载），给整句候选重排。
     nnlm: RwLock<Option<Arc<nnlm::Nnlm>>>,
+    /// 整句重排模型（[`rerank::RerankModel`]），装了它就不用 `nnlm`。
+    rerank: RwLock<Option<Arc<rerank::RerankModel>>>,
     /// 五笔码表（选了五笔才载入，见 [`Engine::load_wubi`]）。
     wubi: RwLock<Option<Arc<wubi::WubiTable>>>,
 }
@@ -220,6 +231,7 @@ impl Engine {
             converter: RwLock::new(Arc::new(Converter::new())),
             english: RwLock::new(Arc::new(HashMap::new())),
             nnlm: RwLock::new(None),
+            rerank: RwLock::new(None),
             wubi: RwLock::new(None),
         }
     }
@@ -254,6 +266,26 @@ impl Engine {
 
     pub fn has_nnlm(&self) -> bool {
         self.nnlm.read().map(|m| m.is_some()).unwrap_or(false)
+    }
+
+    /// 加载整句重排模型（`chinese-ime-lm` 的 `sentence-model.safetensors`）。
+    pub fn load_rerank<P: AsRef<std::path::Path>>(
+        &self,
+        path: P,
+    ) -> Result<Arc<rerank::RerankModel>> {
+        let model = Arc::new(rerank::RerankModel::load(path)?);
+        self.set_rerank(Some(model.clone()));
+        Ok(model)
+    }
+
+    pub fn set_rerank(&self, model: Option<Arc<rerank::RerankModel>>) {
+        if let Ok(mut slot) = self.rerank.write() {
+            *slot = model;
+        }
+    }
+
+    pub fn has_rerank(&self) -> bool {
+        self.rerank.read().map(|m| m.is_some()).unwrap_or(false)
     }
 
     /// 设置光标前的文本（上一次上屏的内容）。
@@ -315,7 +347,7 @@ impl Engine {
             return;
         }
         // 频次随选用次数增长但有上限，避免用户词压过通用高频词
-        let freq = (1000.0 * f64::from(count)).min(50_000.0);
+        let freq = (5000.0 * f64::from(count)).min(200_000.0);
         let _ = self.lexicon.add(&pinyin, word, freq);
     }
 
@@ -1476,7 +1508,13 @@ impl Engine {
             .map(|p| p.score)
             .fold(f64::NEG_INFINITY, f64::max);
 
-        let nnlm = self.nnlm_scores(&paths);
+        // 装了整句重排模型就由它定第一，NNLM 不再参与（两个字级模型不叠加）。
+        let rerank_pick = self.rerank_pick(&paths);
+        let nnlm = if self.has_rerank() {
+            vec![0.0; paths.len()]
+        } else {
+            self.nnlm_scores(&paths)
+        };
         let candidates: Vec<Candidate> = paths
             .into_iter()
             .zip(nnlm)
@@ -1490,8 +1528,67 @@ impl Engine {
                 .then_with(|| a.text.cmp(&b.text))
         });
         let mut deduped = exact_syllable_first(deduped);
-        deduped.truncate(self.config.max_candidates.max(1));
+        let limit = self.config.max_candidates.max(1);
+        if deduped.len() > limit {
+            // 先把用户以前选过的候选保住，免得排在第 10 个后面被直接截掉、后续 promote_picked 根本看不到
+            let (picked, mut rest): (Vec<_>, Vec<_>) = deduped
+                .drain(..)
+                .partition(|c| c.features.history_use_count > 0.0);
+            deduped = picked;
+            let need = limit.saturating_sub(deduped.len());
+            rest.truncate(need);
+            deduped.extend(rest);
+            deduped.sort_by(|a, b| {
+                b.score
+                    .total_cmp(&a.score)
+                    .then_with(|| a.text.cmp(&b.text))
+            });
+            deduped.truncate(limit);
+        }
+        if let Some(text) = rerank_pick {
+            promote_candidate(&mut deduped, &text);
+        }
         Ok(deduped)
+    }
+
+    /// 交给整句重排模型：把束搜索分数最高的 `rerank_top` 条整句给它，返回要提到最前的那条的文本。
+    ///
+    /// 门控跟着 crate：首选如果是对整个输入的可信词典命中就不动它。MyType 里「可信」是
+    /// 一个词、没有纠错、也没有靠末尾补全换来的命中。
+    fn rerank_pick(&self, paths: &[BeamPath]) -> Option<String> {
+        let limit = self.config.rerank_top;
+        if limit == 0 || paths.len() < 2 {
+            return None;
+        }
+        let model = self.rerank.read().ok().and_then(|m| m.clone())?;
+        // 纠错和末尾补全出来的路径不交给重排：模型只看句子顺不顺，看不出这几个字母是用户
+        // 打错了还是本来就这么打（实测会把「纠错」抬到首位的比例从 28/3000 抬到 130/3000）。
+        let mut order: Vec<usize> = (0..paths.len())
+            .filter(|&i| paths[i].typos == 0 && paths[i].completion == 0)
+            .collect();
+        if order.len() < 2 {
+            return None;
+        }
+        order.sort_by(|&a, &b| paths[b].score.total_cmp(&paths[a].score));
+        order.truncate(limit);
+        let texts: Vec<&str> = order.iter().map(|&i| paths[i].text.as_str()).collect();
+        let dictionary_hit: Vec<bool> = order
+            .iter()
+            .map(|&i| {
+                let p = &paths[i];
+                p.typos == 0 && p.completion == 0 && p.words.len() == 1 && p.words[0].known
+            })
+            .collect();
+        let pick = model.best(
+            &self.context(),
+            &texts,
+            &dictionary_hit,
+            self.config.rerank_margin,
+        )?;
+        if pick == 0 {
+            return None;
+        }
+        Some(texts[pick].to_string())
     }
 
     /// 每条路径的神经语言模型特征：log P(整句 | 光标前的文本) 减去这批里最好的那条，≤ 0。
@@ -1604,11 +1701,11 @@ impl Engine {
                     .unwrap_or(0.0);
                 let tail = path
                     .words
-                    .last()
+                    .iter()
                     .filter(|w| path.words.len() >= 2 && w.text.chars().count() >= 2)
-                    .and_then(|w| history.get(&w.text))
+                    .filter_map(|w| history.get(&w.text))
                     .map(|e| crate::learn::decayed(*e, at_ms))
-                    .unwrap_or(0.0);
+                    .fold(0.0_f64, f64::max);
                 ((1.0 + exact + 0.5 * tail).ln() as f32, exact as f32)
             })
             .unwrap_or((0.0, 0.0));
@@ -1704,6 +1801,18 @@ impl Engine {
 ///
 /// 补全每个字母只罚 1.4 左右，高频字补全以后常常比本音节的字分还高；已经打全的音节，
 /// 用户要的是这个音节的字。多音节输入、没打全的音节不动。
+/// 把整句重排模型选中的那条提到最前。分数抬到最高，后面按分数合并、排序的地方不会把它换下去。
+fn promote_candidate(candidates: &mut Vec<Candidate>, text: &str) {
+    let at = candidates.iter().position(|c| {
+        c.text == text || c.words.iter().map(|w| w.text.as_str()).collect::<String>() == text
+    });
+    let Some(at) = at else { return };
+    let top = candidates.first().map_or(0.0, |c| c.score);
+    let mut picked = candidates.remove(at);
+    picked.score = top + 1e-6;
+    candidates.insert(0, picked);
+}
+
 fn exact_syllable_first(candidates: Vec<Candidate>) -> Vec<Candidate> {
     let exact = |c: &Candidate| c.features.typo_count == 0.0 && c.features.prefix_completion == 0.0;
     let one_syllable = candidates

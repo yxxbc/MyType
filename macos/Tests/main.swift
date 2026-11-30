@@ -2031,6 +2031,13 @@ do {
 
 do {
     check(Update.latestPage == "https://github.com/yxxbc/MyType/releases/latest", "更新：发布页地址")
+    check(Update.website == "https://mytype.yxxbc.bid", "更新：官网地址")
+    check(Update.manifestURL == "https://mytype.yxxbc.bid/releases/latest.json", "更新：官网版本清单")
+    check(Update.changelogPage == "https://mytype.yxxbc.bid/changelog", "更新：官网更新记录")
+    check(Update.packageDownloadURL(tag: "v0.6.0", version: "0.6.0")
+          == "https://mytype.yxxbc.bid/dl/v0.6.0/MyType-0.6.0-macos.pkg", "更新：官网下载短链")
+    check(Update.checksumsDownloadURL(tag: "v0.6.0")
+          == "https://mytype.yxxbc.bid/dl/v0.6.0/SHA256SUMS", "更新：官网校验和短链")
     check(Update.version(fromTag: "v0.6.0") == "0.6.0", "更新：tag 去掉 v 就是版本")
     check(Update.version(fromTag: "0.6.0") == "0.6.0", "更新：没有 v 也认")
     check(Update.version(fromTag: "v0.6.0-rc1") == "0.6.0-rc1", "更新：带后缀的版本也认")

@@ -1224,6 +1224,39 @@ fn auto_learn_promotes_word() {
 }
 
 #[test]
+fn selection_promotes_low_ranked_word_beyond_top_ten() {
+    let mut tsv = String::new();
+    for (i, word) in [
+        "是", "时", "事", "市", "十", "使", "实", "识", "式", "试", "式样",
+    ]
+    .iter()
+    .enumerate()
+    {
+        if *word == "式样" {
+            continue;
+        }
+        tsv.push_str(&format!("shi\t{word}\t{}\n", 10_000 - i * 500));
+    }
+    tsv.push_str("shi yi\t事宜\t10000\n");
+    tsv.push_str("shi yi\t适宜\t9000\n");
+    tsv.push_str("shi yi\t诗意\t8000\n");
+    tsv.push_str("shi yi\t示意\t7000\n");
+    tsv.push_str("shi yi\t失意\t6000\n");
+    tsv.push_str("shi yi\t拾遗\t5000\n");
+    tsv.push_str("shi yi\t食邑\t4000\n");
+    tsv.push_str("shi yi\t石椅\t3000\n");
+    tsv.push_str("shi yi\t实意\t2000\n");
+    tsv.push_str("shi yi\t师仪\t1000\n");
+    tsv.push_str("shi yi\t施艺\t100\n");
+    let e = engine(&tsv);
+    // 初始共有 11 个候选，max_candidates=10 时第 11 个「施艺」排在截断之外
+    assert!(!e.input("shiyi").iter().any(|c| c.text == "施艺"));
+    // 选过一次后，应当不被截断且立刻排到第一位
+    e.record_selection_with_pinyin("施艺", Some("shi yi"));
+    assert_eq!(e.input("shiyi")[0].text, "施艺");
+}
+
+#[test]
 fn repeated_confirmation_can_promote_a_single_character_to_first() {
     let lexicon = MemoryLexicon::from_tsv_str("shi\t是\t10000\nshi\t时\t1000\n").unwrap();
     let e = Engine::new(Arc::new(lexicon), Arc::new(BigramLm::default()));

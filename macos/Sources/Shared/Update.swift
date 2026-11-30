@@ -13,14 +13,27 @@ import Darwin
 public enum Update {
     /// 发布仓库，和根目录 install.sh 的默认值一样。
     public static let repo = "yxxbc/MyType"
+    /// 官网：下载短链、版本清单和更新记录都走这里（中国大陆可直连）。
+    public static let website = "https://mytype.yxxbc.bid"
     public static let packagePrefix = "MyType-"
     public static let packageSuffix = "-macos.pkg"
     public static let checksumFile = "SHA256SUMS"
 
     public static var latestPage: String { "https://github.com/\(repo)/releases/latest" }
+    public static var manifestURL: String { website + "/releases/latest.json" }
+    public static var changelogPage: String { website + "/changelog" }
 
     public static func releasePage(tag: String) -> String {
         "https://github.com/\(repo)/releases/tag/\(tag)"
+    }
+
+    /// 官网的自托管下载地址（Worker 再转发到 GitHub Release，客户端只连官网域名）。
+    public static func packageDownloadURL(tag: String, version: String) -> String {
+        website + "/dl/\(tag)/\(packageName(version: version))"
+    }
+
+    public static func checksumsDownloadURL(tag: String) -> String {
+        website + "/dl/\(tag)/\(checksumFile)"
     }
 
     /// tag 里的版本：去掉开头的 v，后面的字符得是版本号允许的（和 install.sh 的校验一致）。

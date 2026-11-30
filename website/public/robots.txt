@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mytype.xynrin.cc.cd/sitemap.xml
+Sitemap: https://mytype.yxxbc.bid/sitemap.xml
