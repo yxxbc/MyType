@@ -386,11 +386,14 @@ h1 {
 }
 
 @media (max-width: 720px) {
-  .wrap { width: min(100% - 32px, 1120px); }
+  .wrap { width: calc(100% - 32px); max-width: 1120px; }
   .nav { display: none; }
   .header-inner { gap: 12px; }
   .header-cta { margin-left: auto; }
   .hero { padding: 46px 0 36px; }
+  .hero-center { padding: 44px 0 34px; }
+  .hero-center h1 { font-size: clamp(2.1rem, 10vw, 3rem); max-width: 100%; overflow-wrap: anywhere; }
+  .hero-center .lede { max-width: 100%; overflow-wrap: anywhere; }
   .hero-art { min-height: 0; }
   /* 手机上候选窗口本身已经够小，再叠语音卡片会看不清；语音留给功能卡片和 README */
   .voice-card { display: none; }
